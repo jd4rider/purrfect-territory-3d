@@ -17,6 +17,7 @@ func _ready() -> void:
 	_test_novelty()
 	_test_hints()
 	_test_save()
+	_test_particles()
 	_test_audio()
 	_test_powerups()
 	_test_doomed_cats()
@@ -324,6 +325,10 @@ func _test_save() -> void:
 	var merged := Save._merge({"progress": {"stars": {"4": 3}}}, defaults)
 	ok(int((merged["progress"]["stars"] as Dictionary).get("4", 0)) == 3, "a save merges without losing stars")
 	ok((merged["settings"] as Dictionary).has("music"), "a merge restores missing settings")
+	ok(bool(merged["settings"]["particles"]), "legacy saves default particles on")
+	var disabled := Save._merge({"settings": {"particles": false, "sfx": 0.8}}, defaults)
+	ok(not bool(disabled["settings"]["particles"]) and float(disabled["settings"]["sfx"]) == 0.8,
+		"particles are independent of sound")
 	ok(Save.ACHIEVEMENTS.size() >= 30, "there are at least 30 trophies")
 	var stars_before := Save.total_stars()
 	ok(stars_before >= 0, "star total is readable")
@@ -331,6 +336,24 @@ func _test_save() -> void:
 	ok(Chapters.count() == 10, "there are ten chapters")
 	ok(Chapters.size_for(1) == 4, "level one is a 4x4 tutorial")
 	ok(Chapters.chapter_of(1000) == 9, "level 1000 is in the last chapter")
+
+
+func _test_particles() -> void:
+	var board := Board3D.new()
+	add_child(board)
+	board.n = 4
+	var burst := board.placement_burst(1, 2)
+	ok(burst != null and burst.amount == 10 and burst.one_shot, "legal placement emits bounded one-shot particles")
+	var before := board.fx_root.get_child_count()
+	board.particles_enabled = false
+	ok(board.placement_burst(1, 2) == null and board.fx_root.get_child_count() == before,
+		"particles toggle suppresses new bursts")
+	board.particles_enabled = true
+	board.reduced_motion = true
+	ok(board.placement_burst(1, 2) == null and board.fx_root.get_child_count() == before,
+		"reduced motion suppresses new bursts")
+	ok(board.placement_burst(-1, 2) == null, "invalid tile emits nothing")
+	board.free()
 
 
 func _test_audio() -> void:

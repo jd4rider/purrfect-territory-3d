@@ -95,6 +95,7 @@ func _start_board() -> void:
 		"patterns": bool(Save.get_setting("patterns", false)),
 		"high_contrast": bool(Save.get_setting("high_contrast", false)),
 		"reduced_motion": bool(Save.get_setting("reduced_motion", false)),
+		"particles": bool(Save.get_setting("particles", true)),
 	})
 	board.cell_tapped.connect(_on_cell)
 	board.cell_double_tapped.connect(_on_double_cell)
@@ -329,6 +330,8 @@ func _commit_cat(row: int, col: int) -> bool:
 		return false
 	Audio.place()
 	_sync_board()
+	if board != null:
+		board.placement_burst(row, col)
 	_check_win()
 	return true
 
