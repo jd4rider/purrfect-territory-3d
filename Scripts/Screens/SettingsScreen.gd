@@ -45,8 +45,10 @@ func _ready() -> void:
 	list.add_child(_slider("Sounds", "sfx", 0.8))
 
 	list.add_child(_section("Comfort"))
+	list.add_child(_toggle("Particles", "particles",
+		"Little sparkles when you place a cat and finish a puzzle."))
 	list.add_child(_toggle("Reduce motion", "reduced_motion",
-		"Stops the idle bounce and the victory hops."))
+		"Stops idle bounce, victory hops and sparkles."))
 	list.add_child(_toggle("High contrast territories", "high_contrast",
 		"Lifts the tile colours and darkens the borders."))
 	list.add_child(_toggle("Territory numbers", "patterns",
@@ -121,11 +123,11 @@ func _toggle(text: String, key: String, hint: String) -> Control:
 	texts.add_child(Ui.label(text, 15, Ui.INK))
 	texts.add_child(Ui.label(hint, 11, Ui.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	var check := CheckButton.new()
-	check.button_pressed = bool(Save.get_setting(key, false))
+	check.button_pressed = bool(Save.get_setting(key, key == "particles"))
 	check.add_theme_color_override("font_color", Ui.MINT)
 	check.toggled.connect(func(value: bool) -> void:
 		Save.set_setting(key, value)
-		if key == "reduced_motion" or key == "high_contrast" or key == "patterns":
+		if key == "reduced_motion" or key == "high_contrast" or key == "patterns" or key == "particles":
 			Router.toast("Applies the next time you open a puzzle."))
 	row.add_child(check)
 	return card

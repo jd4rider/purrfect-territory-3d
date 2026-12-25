@@ -73,6 +73,7 @@ static func _defaults() -> Dictionary:
 		"settings": {
 			"music": 0.45,
 			"sfx": 0.8,
+			"particles": true,
 			"reduced_motion": false,
 			"high_contrast": false,
 			"patterns": false,

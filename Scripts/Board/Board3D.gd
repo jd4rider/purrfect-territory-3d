@@ -28,6 +28,7 @@ var colors: Array = []
 var patterns := false
 var high_contrast := false
 var reduced_motion := false
+var particles_enabled := true
 
 var camera: Camera3D
 var board_root: Node3D
@@ -35,6 +36,7 @@ var tile_root: Node3D
 var border_root: Node3D
 var cat_root: Node3D
 var mark_root: Node3D
+var fx_root: Node3D
 var decor_root: Node3D
 
 var _tiles: Array = []
@@ -133,6 +135,9 @@ func _build_tree() -> void:
 	mark_root = Node3D.new()
 	mark_root.name = "Marks"
 	board_root.add_child(mark_root)
+	fx_root = Node3D.new()
+	fx_root.name = "Sparkles"
+	board_root.add_child(fx_root)
 	decor_root = Node3D.new()
 	decor_root.name = "Decor"
 	add_child(decor_root)
@@ -170,6 +175,7 @@ func build(level: Dictionary, options := {}) -> void:
 	patterns = bool(options.get("patterns", false))
 	high_contrast = bool(options.get("high_contrast", false))
 	reduced_motion = bool(options.get("reduced_motion", false))
+	particles_enabled = bool(options.get("particles", true))
 	_showcase = bool(options.get("showcase", false))
 
 	_build_tray()
@@ -215,7 +221,7 @@ func _blank_marks(size: int) -> Array:
 
 
 func clear() -> void:
-	for container in [tile_root, border_root, cat_root, mark_root, decor_root]:
+	for container in [tile_root, border_root, cat_root, mark_root, fx_root, decor_root]:
 		if container == null:
 			continue
 		for child in container.get_children():
@@ -648,6 +654,55 @@ func reject_cat(row: int, col: int, on_done: Callable) -> void:
 			on_done.call())
 
 
+## Only GameScreen's successful commit path calls this. Rehydrating a save,
+## undoing, or rebuilding the tray must never re-emit old placement effects.
+func placement_burst(row: int, col: int) -> CPUParticles3D:
+	if n <= 0 or row < 0 or col < 0 or row >= n or col >= n:
+		return null
+	var half := (float(n) - 1.0) * 0.5
+	return _sparkles(Vector3(float(col) - half, TILE_TOP + 0.24, float(row) - half), 10)
+
+
+func _sparkles(at: Vector3, count: int) -> CPUParticles3D:
+	if not particles_enabled or reduced_motion or fx_root == null or not is_inside_tree():
+		return null
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval(
+		"!!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)")):
+		return null
+	# Bounded one-shot CPU particles work with the same GL compatibility renderer
+	# as the tray. They are decorative, have no input/collision, and clean up.
+	var puff := CPUParticles3D.new()
+	puff.amount = count
+	puff.lifetime = 0.62
+	puff.one_shot = true
+	puff.explosiveness = 1.0
+	puff.emitting = false
+	puff.direction = Vector3.UP
+	puff.spread = 78.0
+	puff.gravity = Vector3(0, -3.0, 0)
+	puff.initial_velocity_min = 0.8
+	puff.initial_velocity_max = 2.0
+	puff.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	puff.emission_sphere_radius = 0.13
+	var gem := SphereMesh.new()
+	gem.radius = 0.035
+	gem.height = 0.07
+	gem.radial_segments = 8
+	gem.rings = 4
+	puff.mesh = gem
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color("#ffe2a2")
+	puff.material_override = material
+	puff.position = at
+	fx_root.add_child(puff)
+	puff.emitting = true
+	get_tree().create_timer(0.9).timeout.connect(func() -> void:
+		if is_instance_valid(puff):
+			puff.queue_free())
+	return puff
+
+
 func celebrate() -> void:
 	var index := 0
 	for key in _cats.keys():
@@ -655,6 +710,7 @@ func celebrate() -> void:
 		if view != null and is_instance_valid(view):
 			view.hop(0.06 * index)
 		index += 1
+	_sparkles(Vector3(0, TILE_TOP + 0.4, 0), 22)
 
 
 func shake_cat(row: int) -> void:
